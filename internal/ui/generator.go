@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"log"
 
 	"cowbird/internal/config"
 	"cowbird/internal/generate"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
@@ -54,12 +56,12 @@ func (m *mainWindow) showGeneratorDialog(onUse func(string)) {
 	// current holds the latest generated value for Use/Copy.
 	var current string
 
+	// A Label (not RichText) because break-anywhere wrapping is what keeps long
+	// values visible, and RichText clips rather than wraps them (fyne 2.7.4).
 	valueLabel := widget.NewLabelWithStyle("", fyne.TextAlignLeading, fyne.TextStyle{Monospace: true})
 	valueLabel.Wrapping = fyne.TextWrapBreak
 
-	strengthLabel := ""
-	strengthBar := widget.NewProgressBar()
-	strengthBar.TextFormatter = func() string { return strengthLabel }
+	strengthBar := newStrengthMeter()
 
 	// --- Password controls ---
 	lengthVal := widget.NewLabel("")
@@ -111,7 +113,13 @@ func (m *mainWindow) showGeneratorDialog(onUse func(string)) {
 		capitalizeCheck,
 		numberCheck,
 	)
-	controls := container.NewStack(passwordBox, passphraseBox)
+	// The sizer reserves the larger of the two panes' min sizes up front:
+	// Stack ignores hidden children when measuring, so without it a dialog
+	// opened in password mode is laid out too short for the (one row taller)
+	// passphrase pane and clips its last checkbox when the mode switches.
+	sizer := canvas.NewRectangle(color.Transparent)
+	sizer.SetMinSize(passwordBox.MinSize().Max(passphraseBox.MinSize()))
+	controls := container.NewStack(sizer, passwordBox, passphraseBox)
 
 	// persist writes the current UI state back to the config file (best effort).
 	persist := func() {
@@ -142,6 +150,7 @@ func (m *mainWindow) showGeneratorDialog(onUse func(string)) {
 
 		var value string
 		var score float64
+		var strengthLabel string
 		var genErr error
 		if modeRadio.Selected == modePassphrase {
 			opts := passphraseOptsFromUI()
@@ -155,12 +164,12 @@ func (m *mainWindow) showGeneratorDialog(onUse func(string)) {
 		if genErr != nil {
 			current = ""
 			valueLabel.SetText(genErr.Error())
-			strengthBar.SetValue(0)
+			strengthBar.SetStrength(0, "")
 			return
 		}
 		current = value
 		valueLabel.SetText(value)
-		strengthBar.SetValue(score)
+		strengthBar.SetStrength(score, strengthLabel)
 		persist()
 	}
 
@@ -216,16 +225,23 @@ func (m *mainWindow) showGeneratorDialog(onUse func(string)) {
 		lowerCheck.Checked = true
 	}
 
+	// The generated value sits in a rounded card (matching the detail view's
+	// field cards) so it reads as the dialog's output, with Regenerate — and,
+	// standalone, Copy — on the strength row beneath it.
+	valueBg := canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
+	valueBg.CornerRadius = theme.Padding() * 2
+	valueCard := container.NewStack(valueBg, container.NewPadded(valueLabel))
+
 	regenBtn := newEscapableButton("Regenerate", theme.ViewRefreshIcon(), regenerate, dismiss)
-	valueRow := container.NewBorder(nil, nil, nil, regenBtn, valueLabel)
+	actions := container.NewHBox(regenBtn)
 
 	body := container.NewVBox(
 		modeRadio,
 		widget.NewSeparator(),
 		controls,
 		widget.NewSeparator(),
-		valueRow,
-		strengthBar,
+		valueCard,
+		container.NewBorder(nil, nil, nil, actions, strengthBar),
 	)
 
 	if onUse != nil {
@@ -240,10 +256,13 @@ func (m *mainWindow) showGeneratorDialog(onUse func(string)) {
 				m.copyToClipboard(current, "Copied generated value")
 			}
 		}, dismiss)
-		body.Add(container.NewHBox(copyBtn))
+		actions.Add(copyBtn)
 		d = dialog.NewCustom("Generate", "Close", body, m.win)
 	}
-	d.Resize(fyne.NewSize(440, 420))
+	// Height must clear the passphrase pane (one row taller than the password
+	// pane — the controls Stack sizes to the visible pane only, so a too-short
+	// dialog clips its last row) plus the value card at sub-heading size.
+	d.Resize(fyne.NewSize(440, 480))
 
 	// Escape fallback for the brief window after Show when no control yet holds
 	// focus (focused controls forward Escape themselves via dismiss). Restore

@@ -19,8 +19,10 @@ import (
 
 // appIconPNG is embedded so the window icon renders even when the binary is run
 // unbundled (go run/go build), where Fyne would otherwise have no app icon.
+// The transparent variant is used because the icon is also drawn inside the
+// unlock window, where an opaque white plate would clash with the dark theme.
 //
-//go:embed assets/icons/cowbirdicon180.png
+//go:embed assets/icons/cowbirdicon180-transparent.png
 var appIconPNG []byte
 
 // trayIconPNG is the round white badge used specifically for the system tray

@@ -52,17 +52,14 @@ func (m *mainWindow) showChangePasswordDialog() {
 	confirmEntry := newEscapableEntry(dismiss)
 	confirmEntry.SetPlaceHolder("Confirm new password")
 
-	strengthLabel := ""
-	strengthBar := widget.NewProgressBar()
-	strengthBar.TextFormatter = func() string { return strengthLabel }
+	strengthBar := newStrengthMeter()
 	newEntry.OnChanged = func(s string) {
-		var score float64
-		score, strengthLabel = passwordStrength(s)
-		strengthBar.SetValue(score)
+		strengthBar.SetStrength(passwordStrength(s))
 	}
 
 	errorLabel := widget.NewLabel("")
 	changeBtn := widget.NewButton("Change Password", nil)
+	changeBtn.Importance = widget.HighImportance
 
 	content := container.NewVBox(
 		widget.NewLabel("Re-wraps your key under a new password.\nYour items are not re-encrypted and stay accessible."),
@@ -136,6 +133,7 @@ func (m *mainWindow) showRotateKeyDialog() {
 
 	errorLabel := widget.NewLabel("")
 	rotateBtn := widget.NewButton("Rotate Key", nil)
+	rotateBtn.Importance = widget.DangerImportance
 
 	warning := widget.NewLabel(
 		"Rotate your key only if it may be compromised.\n\n" +
@@ -235,17 +233,14 @@ func (m *mainWindow) showExportKeyDialog() {
 	confirmEntry := newEscapableEntry(dismiss)
 	confirmEntry.SetPlaceHolder("Confirm export passphrase")
 
-	strengthLabel := ""
-	strengthBar := widget.NewProgressBar()
-	strengthBar.TextFormatter = func() string { return strengthLabel }
+	strengthBar := newStrengthMeter()
 	passEntry.OnChanged = func(s string) {
-		var score float64
-		score, strengthLabel = passwordStrength(s)
-		strengthBar.SetValue(score)
+		strengthBar.SetStrength(passwordStrength(s))
 	}
 
 	errorLabel := widget.NewLabel("")
 	exportBtn := widget.NewButton("Export…", nil)
+	exportBtn.Importance = widget.HighImportance
 
 	content := container.NewVBox(
 		widget.NewLabel(

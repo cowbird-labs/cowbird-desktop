@@ -127,16 +127,32 @@ func (m *mainWindow) labelChips(id string) fyne.CanvasObject {
 	return box
 }
 
-// labelChip is a single label's visual: a color dot (when set) plus its name.
+// labelChip is a single label's visual: a rounded pill carrying the name, with
+// a color dot and a matching background tint when the label has a color. The
+// pill background is what makes bare text read as a label rather than stray
+// content. Theme colors are read at build time; chips are rebuilt with the
+// detail pane on every render, so they track theme changes the same way the
+// field cards do.
 func labelChip(l organization.Label) fyne.CanvasObject {
-	name := widget.NewLabel(l.Name)
+	name := canvas.NewText(l.Name, theme.Color(theme.ColorNameForeground))
+	name.TextSize = theme.Size(theme.SizeNameCaptionText)
+
+	inner := container.NewHBox()
+	bg := canvas.NewRectangle(theme.Color(theme.ColorNameInputBackground))
 	if c, ok := parseHexColor(l.Color); ok {
 		dot := canvas.NewRectangle(c)
-		dot.SetMinSize(fyne.NewSize(10, 10))
-		dot.CornerRadius = 5
-		return container.NewHBox(container.NewCenter(dot), name)
+		dot.SetMinSize(fyne.NewSize(8, 8))
+		dot.CornerRadius = 4
+		inner.Add(container.NewCenter(dot))
+		if tint, tok := c.(color.NRGBA); tok {
+			tint.A = 0x30
+			bg.FillColor = tint
+		}
 	}
-	return container.NewHBox(name)
+	inner.Add(container.NewCenter(name))
+	bg.CornerRadius = theme.Padding() * 2.5
+
+	return container.NewStack(bg, container.NewPadded(inner))
 }
 
 // showLabelAssignDialog lets the user check/uncheck which labels apply to an item

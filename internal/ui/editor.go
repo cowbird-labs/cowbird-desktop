@@ -199,17 +199,27 @@ func (m *mainWindow) showEditor(typ items.ItemType, row *itemRow) {
 			})
 		}()
 	})
+	saveBtn.Importance = widget.HighImportance
 	cancelBtn := widget.NewButtonWithIcon("Cancel", theme.CancelIcon(), cancel)
 
 	body := container.NewVBox(
-		widget.NewLabelWithStyle(heading, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		subHeadingLabel(heading),
 		widget.NewSeparator(),
 		form,
 		widget.NewLabelWithStyle("Custom fields", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		customBox,
 		addFieldBtn,
-		errLabel,
-		container.NewHBox(saveBtn, cancelBtn),
 	)
-	m.setDetail(container.NewVScroll(container.NewPadded(body)))
+
+	// Save/Cancel are pinned bottom-right in a separated action bar, matching
+	// the detail view's Edit/Delete, so the actions do not scroll away on long
+	// forms. The error label sits just above them, always in view.
+	buttons := container.NewHBox(saveBtn, cancelBtn)
+	actionBar := container.NewVBox(
+		widget.NewSeparator(),
+		errLabel,
+		container.NewBorder(nil, nil, nil, container.NewPadded(buttons)),
+	)
+	scroll := container.NewVScroll(container.NewPadded(body))
+	m.setDetail(container.NewBorder(nil, actionBar, nil, nil, scroll))
 }
