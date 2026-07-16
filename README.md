@@ -7,7 +7,10 @@ A desktop password manager written in Go that uses [HashiCorp Vault](https://www
 - **Go**: 1.26
 
 <p align="center">
-  <img src="screenshots/item-view.png" alt="Cowbird main window — a login with username, password, and a live TOTP code" width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/item-view-dark.png">
+    <img src="screenshots/item-view-light.png" alt="Cowbird main window — a login with username, password, and a live TOTP code" width="720">
+  </picture>
 </p>
 
 ## Design intent
@@ -19,7 +22,10 @@ Cowbird is built for deployments with a **known, finite set of users** — a com
 3. **No operator-side recovery.** The only recovery mechanism is a user-initiated, passphrase-protected export of the private key. There is deliberately no admin reset: no trusted party exists who could perform one without also being able to read your data.
 
 <p align="center">
-  <img src="screenshots/item-share.png" alt="Sharing an item with another user, end-to-end encrypted" width="720">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="screenshots/item-share-dark.png">
+    <img src="screenshots/item-share-light.png" alt="Sharing an item with another user, end-to-end encrypted" width="720">
+  </picture>
 </p>
 
 ## Status

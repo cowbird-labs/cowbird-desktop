@@ -135,13 +135,23 @@ func (t *cowbirdTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
 	return t.Theme.Icon(name)
 }
 
+// faIconCache holds glyphs loaded by faIcon, which is called from per-row list
+// updates and so should not re-read the embedded FS on every render.
+var faIconCache = map[string]fyne.Resource{}
+
 // faIcon returns a themed Font Awesome glyph by file name (e.g. "lock.svg"), for
 // icons that have no Fyne theme-icon name to map through the theme — the toolbar
-// lock button, for one. Falls back to the warning glyph if the file is missing.
+// lock button and the per-item-type glyphs. Falls back to the warning glyph if
+// the file is missing. Main thread only (unsynchronised cache).
 func faIcon(file string) fyne.Resource {
+	if res, ok := faIconCache[file]; ok {
+		return res
+	}
 	data, err := iconFS.ReadFile(path.Join("icons", file))
 	if err != nil {
 		return theme.Icon(theme.IconNameWarning)
 	}
-	return theme.NewThemedResource(fyne.NewStaticResource(file, data))
+	res := theme.NewThemedResource(fyne.NewStaticResource(file, data))
+	faIconCache[file] = res
+	return res
 }

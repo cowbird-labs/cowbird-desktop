@@ -11,6 +11,7 @@ import (
 	"cowbird/internal/organization"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
@@ -38,6 +39,7 @@ type mainWindow struct {
 	list        *widget.List
 	emptyBox    *fyne.Container // shown instead of the list when there are no rows to show
 	emptyLabel  *widget.Label   // message inside emptyBox; differs for an empty vault vs. no filter matches
+	emptyIcon   *canvas.Image   // dimmed glyph above emptyLabel; swapped alongside the message
 	detail      *fyne.Container // right pane, single slot
 	status      *widget.Label
 	retryBtn    *widget.Button
@@ -67,7 +69,7 @@ func NewMainWindow(a fyne.App, app *core.App, tray *Tray) fyne.Window {
 	m.retryBtn = widget.NewButton("Retry", func() { m.reload() })
 	m.retryBtn.Hide()
 
-	m.detail = container.NewMax(detailPlaceholder())
+	m.detail = container.NewStack(detailPlaceholder())
 
 	newBtn := ttwidget.NewButtonWithIcon("", theme.ContentAddIcon(), nil)
 	newBtn.Importance = widget.LowImportance
@@ -86,7 +88,12 @@ func NewMainWindow(a fyne.App, app *core.App, tray *Tray) fyne.Window {
 
 	m.menuBtn = widget.NewButtonWithIcon("", theme.MenuIcon(), m.showMainMenu)
 	m.menuBtn.Importance = widget.LowImportance
-	topBar := container.NewBorder(nil, nil, toolbar, m.menuBtn)
+	// The separator keeps the toolbar from melting into the panes below it,
+	// which otherwise share the same background.
+	topBar := container.NewVBox(
+		container.NewBorder(nil, nil, toolbar, m.menuBtn),
+		widget.NewSeparator(),
+	)
 
 	split := container.NewHSplit(m.buildListPane(), m.detail)
 	split.SetOffset(0.35)
@@ -187,12 +194,16 @@ func (m *mainWindow) applyFilter() {
 	case len(m.rows) == 0:
 		// Truly empty vault: prompt to create the first item.
 		m.emptyLabel.SetText("No items yet.\nUse + to create your first item.")
+		m.emptyIcon.Resource = theme.NewDisabledResource(theme.ContentAddIcon())
+		m.emptyIcon.Refresh()
 		m.emptyBox.Show()
 		m.list.Hide()
 	case len(m.filtered) == 0:
 		// Items exist but none match the current search/filters: distinct from an
 		// empty vault so the user knows to clear filters, not create an item.
 		m.emptyLabel.SetText("No items match your search or filters.\nPress Escape to clear them.")
+		m.emptyIcon.Resource = theme.NewDisabledResource(theme.SearchIcon())
+		m.emptyIcon.Refresh()
 		m.emptyBox.Show()
 		m.list.Hide()
 	default:
@@ -223,7 +234,12 @@ func (m *mainWindow) setDetail(o fyne.CanvasObject, cleanups ...func()) {
 }
 
 func detailPlaceholder() fyne.CanvasObject {
-	return container.NewCenter(widget.NewLabel("Select an item"))
+	icon := canvas.NewImageFromResource(theme.NewDisabledResource(theme.ListIcon()))
+	icon.FillMode = canvas.ImageFillContain
+	icon.SetMinSize(fyne.NewSize(48, 48))
+	label := widget.NewLabel("Select an item")
+	label.Alignment = fyne.TextAlignCenter
+	return container.NewCenter(container.NewVBox(icon, label))
 }
 
 // chooseNewItemType asks which item type to create, then opens the editor.

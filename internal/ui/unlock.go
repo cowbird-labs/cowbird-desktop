@@ -14,8 +14,10 @@ import (
 	"cowbird/internal/vault"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
@@ -35,7 +37,7 @@ type UnlockDoneFunc func(app *core.App)
 // nil-safe.
 func NewUnlockWindow(a fyne.App, v *vault.Vault, tray *Tray, onUnlock UnlockDoneFunc) fyne.Window {
 	w := a.NewWindow("Cowbird")
-	w.Resize(fyne.NewSize(360, 300))
+	w.Resize(fyne.NewSize(380, 360))
 	w.CenterOnScreen()
 
 	passwordEntry := widget.NewPasswordEntry()
@@ -43,17 +45,18 @@ func NewUnlockWindow(a fyne.App, v *vault.Vault, tray *Tray, onUnlock UnlockDone
 	confirmEntry := widget.NewPasswordEntry()
 	confirmEntry.SetPlaceHolder("Confirm password")
 
-	strengthLabel := ""
-	strengthBar := widget.NewProgressBar()
-	strengthBar.TextFormatter = func() string { return strengthLabel }
+	strengthBar := newStrengthMeter()
 
 	statusLabel := widget.NewLabel("")
+	statusLabel.Alignment = fyne.TextAlignCenter
+	statusLabel.Wrapping = fyne.TextWrapWord
 	submitBtn := widget.NewButton("Please wait…", nil)
+	submitBtn.Importance = widget.HighImportance
 	submitBtn.Disable()
 
 	// body is a single-slot container; we swap its content after the first-run
 	// check completes and when toggling to/from the import form.
-	body := container.NewMax(container.NewCenter(widget.NewLabel("Connecting to Vault…")))
+	body := container.NewStack(container.NewCenter(widget.NewLabel("Connecting to Vault…")))
 	w.SetContent(container.NewPadded(body))
 
 	setStatus := func(msg string) {
@@ -123,17 +126,14 @@ func NewUnlockWindow(a fyne.App, v *vault.Vault, tray *Tray, onUnlock UnlockDone
 		confirmPwEntry := widget.NewPasswordEntry()
 		confirmPwEntry.SetPlaceHolder("Confirm new unlock password")
 
-		impStrengthLabel := ""
-		impStrengthBar := widget.NewProgressBar()
-		impStrengthBar.TextFormatter = func() string { return impStrengthLabel }
+		impStrengthBar := newStrengthMeter()
 		newPwEntry.OnChanged = func(s string) {
-			var score float64
-			score, impStrengthLabel = passwordStrength(s)
-			impStrengthBar.SetValue(score)
+			impStrengthBar.SetStrength(passwordStrength(s))
 		}
 
 		importStatus := widget.NewLabel("")
 		importBtn := widget.NewButton("Import", nil)
+		importBtn.Importance = widget.HighImportance
 		backBtn := widget.NewButton("Back", func() {
 			body.Objects = []fyne.CanvasObject{passwordForm}
 			body.Refresh()
@@ -264,9 +264,7 @@ func NewUnlockWindow(a fyne.App, v *vault.Vault, tray *Tray, onUnlock UnlockDone
 				heading = "Choose an unlock password for your vault data.\nYou will need this password every time you open Cowbird."
 				submitBtn.SetText("Create")
 				passwordEntry.OnChanged = func(s string) {
-					var score float64
-					score, strengthLabel = passwordStrength(s)
-					strengthBar.SetValue(score)
+					strengthBar.SetStrength(passwordStrength(s))
 				}
 				passwordEntry.OnSubmitted = func(string) { w.Canvas().Focus(confirmEntry) }
 				confirmEntry.OnSubmitted = submit
@@ -280,19 +278,27 @@ func NewUnlockWindow(a fyne.App, v *vault.Vault, tray *Tray, onUnlock UnlockDone
 			}
 
 			// The recovery/connection actions are pinned to the bottom of the
-			// window, side by side; the form sits at the top.
+			// window, side by side. The form itself is centered vertically (via
+			// the surrounding spacers) under the app icon, so the window reads
+			// as a deliberate lock screen instead of a form with dead space.
+			logo := canvas.NewImageFromResource(a.Icon())
+			logo.FillMode = canvas.ImageFillContain
+			logo.SetMinSize(fyne.NewSize(64, 64))
+
 			bottom := container.NewVBox(
 				widget.NewSeparator(),
 				container.NewGridWithColumns(2, gotoImportBtn, connectionBtn),
 			)
-			top := container.NewVBox(
-				widget.NewLabel(heading),
-				widget.NewSeparator(),
+			form := container.NewVBox(
+				layout.NewSpacer(),
+				container.NewCenter(logo),
+				widget.NewLabelWithStyle(heading, fyne.TextAlignCenter, fyne.TextStyle{}),
 				fields,
 				submitBtn,
 				statusLabel,
+				layout.NewSpacer(),
 			)
-			passwordForm = container.NewBorder(nil, bottom, nil, nil, top)
+			passwordForm = container.NewBorder(nil, bottom, nil, nil, form)
 			body.Objects = []fyne.CanvasObject{passwordForm}
 			body.Refresh()
 			submitBtn.Enable()

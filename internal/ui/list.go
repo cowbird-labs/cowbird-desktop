@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
 
@@ -59,10 +60,13 @@ func (m *mainWindow) buildListPane() fyne.CanvasObject {
 		func() fyne.CanvasObject {
 			title := widget.NewLabel("")
 			title.Truncation = fyne.TextTruncateEllipsis
+			icon := widget.NewIcon(faIcon(typeIconFile("")))
 			star := widget.NewLabel("")
 			badge := widget.NewLabelWithStyle("", fyne.TextAlignTrailing, fyne.TextStyle{Italic: true})
+			badge.Importance = widget.LowImportance
 			stripe := canvas.NewRectangle(color.Transparent)
-			return container.NewStack(stripe, container.NewBorder(nil, nil, star, badge, title))
+			lead := container.NewHBox(icon, star)
+			return container.NewStack(stripe, container.NewBorder(nil, nil, lead, badge, title))
 		},
 		func(i widget.ListItemID, o fyne.CanvasObject) {
 			if i >= len(m.filtered) {
@@ -73,9 +77,11 @@ func (m *mainWindow) buildListPane() fyne.CanvasObject {
 			stripe := box.Objects[0].(*canvas.Rectangle)
 			content := box.Objects[1].(*fyne.Container)
 			// Border children are appended after the center/edge objects, so the
-			// star (left) and badge (right) follow the title in Objects.
+			// lead box (left) and badge (right) follow the title in Objects.
 			title := content.Objects[0].(*widget.Label)
-			star := content.Objects[1].(*widget.Label)
+			lead := content.Objects[1].(*fyne.Container)
+			icon := lead.Objects[0].(*widget.Icon)
+			star := lead.Objects[1].(*widget.Label)
 			badge := content.Objects[2].(*widget.Label)
 
 			if i%2 == 1 {
@@ -92,8 +98,10 @@ func (m *mainWindow) buildListPane() fyne.CanvasObject {
 			}
 			if row.Err != nil {
 				title.SetText(unreadableTitle)
+				icon.SetResource(theme.Icon(theme.IconNameWarning))
 			} else {
 				title.SetText(row.Title)
+				icon.SetResource(faIcon(typeIconFile(row.Type)))
 			}
 			badgeText := typeSpecs[row.Type].display
 			if row.Shared {
@@ -110,12 +118,16 @@ func (m *mainWindow) buildListPane() fyne.CanvasObject {
 
 	m.emptyLabel = widget.NewLabel("No items yet.\nUse + to create your first item.")
 	m.emptyLabel.Alignment = fyne.TextAlignCenter
-	m.emptyBox = container.NewCenter(m.emptyLabel)
+	m.emptyIcon = canvas.NewImageFromResource(theme.NewDisabledResource(theme.ContentAddIcon()))
+	m.emptyIcon.FillMode = canvas.ImageFillContain
+	m.emptyIcon.SetMinSize(fyne.NewSize(48, 48))
+	m.emptyBox = container.NewCenter(container.NewVBox(m.emptyIcon, m.emptyLabel))
 	m.emptyBox.Hide()
 
 	// Two rows: search + type filter on top, favorites + label filter below, so
 	// the controls don't crowd the narrow list pane.
-	filtersTop := container.NewBorder(nil, nil, nil, m.typeFilter, m.search)
+	searchIcon := widget.NewIcon(theme.SearchIcon())
+	filtersTop := container.NewBorder(nil, nil, searchIcon, m.typeFilter, m.search)
 	filtersBottom := container.NewBorder(nil, nil, m.favFilter, nil, m.labelFilter)
 	filters := container.NewVBox(filtersTop, filtersBottom)
 	return container.NewBorder(filters, nil, nil, nil, container.NewStack(m.list, m.emptyBox))

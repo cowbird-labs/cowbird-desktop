@@ -29,6 +29,36 @@ func typeColor(t items.ItemType) color.NRGBA {
 	return typeColors[items.TypeCustom]
 }
 
+// typeAccent is the solid (full-opacity) form of a type's colour. The band's
+// translucent tint alone is too faint to identify a type at a glance; the
+// solid edge stripe drawn in this colour carries the identification.
+func typeAccent(t items.ItemType) color.NRGBA {
+	c := typeColor(t)
+	c.A = 0xff
+	return c
+}
+
+// typeIcons gives each item type a recognisable glyph, shown ahead of the title
+// in list rows and in the detail-view header. Files are Font Awesome solid
+// SVGs vendored in icons/ (see theme.go).
+var typeIcons = map[items.ItemType]string{
+	items.TypeLogin:    "globe.svg",
+	items.TypeCard:     "credit-card.svg",
+	items.TypeNote:     "note-sticky.svg",
+	items.TypeIdentity: "id-card.svg",
+	items.TypePassword: "key.svg",
+	items.TypeCustom:   "cube.svg",
+}
+
+// typeIconFile returns the glyph file for an item type, falling back to the
+// custom (cube) glyph for any unknown type.
+func typeIconFile(t items.ItemType) string {
+	if f, ok := typeIcons[t]; ok {
+		return f
+	}
+	return typeIcons[items.TypeCustom]
+}
+
 // fieldSpec describes one standard field of an item type: how to present it
 // and how to read/write it on the concrete content struct. Content types use
 // value receivers, so setters return the modified value.

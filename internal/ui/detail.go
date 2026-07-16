@@ -32,7 +32,7 @@ func (m *mainWindow) showDetail(row itemRow) {
 
 	spec := typeSpecs[row.Type]
 
-	header := widget.NewLabelWithStyle(row.Title, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	header := headingLabel(row.Title)
 	subtitle := spec.display
 	if row.Shared {
 		subtitle += " · shared by " + m.displayName(row.OwnerID)
@@ -124,14 +124,15 @@ func (m *mainWindow) showDetail(row itemRow) {
 	fields.Add(vSpacer(theme.Padding() * 3))
 	fields.Add(hInset(m.buildSharingSection(rowCopy)))
 
-	buttons := container.NewHBox(
-		widget.NewButtonWithIcon("Edit", theme.DocumentCreateIcon(), func() {
-			m.showEditor(rowCopy.Type, &rowCopy)
-		}),
-		widget.NewButtonWithIcon("Delete", theme.DeleteIcon(), func() {
-			m.confirmDelete(rowCopy)
-		}),
-	)
+	editBtn := widget.NewButtonWithIcon("Edit", theme.DocumentCreateIcon(), func() {
+		m.showEditor(rowCopy.Type, &rowCopy)
+	})
+	editBtn.Importance = widget.HighImportance
+	deleteBtn := widget.NewButtonWithIcon("Delete", theme.DeleteIcon(), func() {
+		m.confirmDelete(rowCopy)
+	})
+	deleteBtn.Importance = widget.DangerImportance
+	buttons := container.NewHBox(editBtn, deleteBtn)
 	actionBar := container.NewVBox(
 		widget.NewSeparator(),
 		container.NewBorder(nil, nil, nil, container.NewPadded(buttons)),
@@ -147,6 +148,31 @@ func vSpacer(h float32) fyne.CanvasObject {
 	r := canvas.NewRectangle(color.Transparent)
 	r.SetMinSize(fyne.NewSize(0, h))
 	return r
+}
+
+// headingLabel renders text at the theme's heading size, bold. Fyne's Label has
+// no size control, so titles otherwise render at body size and nothing reads as
+// a title; this is the page-title tier (detail view header).
+func headingLabel(text string) fyne.CanvasObject {
+	return richTextSized(text, theme.SizeNameHeadingText)
+}
+
+// subHeadingLabel is the section-title tier (editor heading, dialog sections).
+func subHeadingLabel(text string) fyne.CanvasObject {
+	return richTextSized(text, theme.SizeNameSubHeadingText)
+}
+
+func richTextSized(text string, size fyne.ThemeSizeName) fyne.CanvasObject {
+	rt := widget.NewRichText(&widget.TextSegment{
+		Text: text,
+		Style: widget.RichTextStyle{
+			SizeName:  size,
+			TextStyle: fyne.TextStyle{Bold: true},
+			Inline:    true,
+		},
+	})
+	rt.Wrapping = fyne.TextWrapWord
+	return rt
 }
 
 // fieldLabel renders a field's caption: a smaller, placeholder-toned line so the
@@ -259,13 +285,20 @@ func (l hPadLayout) MinSize(objs []fyne.CanvasObject) fyne.Size {
 // detailContent assembles the accent header and the field list into the
 // scrollable detail body. The band runs edge-to-edge across the top of the pane
 // (escaping the outer padding); only the field list below it is padded. The
-// band is tinted per item type so types are distinguishable at a glance, with a
-// translucent accent that keeps the themed title text legible.
+// band is tinted per item type, with a translucent fill that keeps the themed
+// title text legible; a solid stripe along its left edge plus the type glyph
+// carry the at-a-glance identification the faint tint alone cannot.
 func detailContent(t items.ItemType, header, sub, fields fyne.CanvasObject) fyne.CanvasObject {
-	title := container.NewPadded(container.NewVBox(header, sub))
+	icon := widget.NewIcon(faIcon(typeIconFile(t)))
+	title := container.NewPadded(container.NewBorder(
+		nil, nil, container.NewCenter(icon), nil,
+		container.NewVBox(header, sub),
+	))
 	band := canvas.NewRectangle(typeColor(t))
+	stripe := canvas.NewRectangle(typeAccent(t))
+	stripe.SetMinSize(fyne.NewSize(4, 0))
 	return container.NewVBox(
-		container.NewStack(band, title),
+		container.NewStack(band, container.NewBorder(nil, nil, stripe, nil, title)),
 		container.NewPadded(fields),
 	)
 }
@@ -403,16 +436,18 @@ func (m *mainWindow) buildUnreadableDetail(row itemRow) fyne.CanvasObject {
 	help.Wrapping = fyne.TextWrapWord
 
 	body := container.NewVBox(
-		widget.NewLabelWithStyle(unreadableTitle, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		headingLabel(unreadableTitle),
 		widget.NewSeparator(),
 		msg,
 		help,
 	)
 	if !row.Shared {
 		rowCopy := row
-		body.Add(widget.NewButtonWithIcon("Delete", theme.DeleteIcon(), func() {
+		deleteBtn := widget.NewButtonWithIcon("Delete", theme.DeleteIcon(), func() {
 			m.confirmDelete(rowCopy)
-		}))
+		})
+		deleteBtn.Importance = widget.DangerImportance
+		body.Add(deleteBtn)
 	}
 	return container.NewVScroll(container.NewPadded(body))
 }

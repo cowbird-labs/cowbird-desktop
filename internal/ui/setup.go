@@ -47,6 +47,7 @@ func NewSetupWindow(a fyne.App, initial config.Config, creds credentials.Credent
 
 	statusLabel := widget.NewLabel("")
 	connectBtn := widget.NewButton("Connect", nil)
+	connectBtn.Importance = widget.HighImportance
 
 	var selectedMethod auth.Method
 	fieldEntries := map[string]*widget.Entry{}
@@ -179,7 +180,13 @@ func NewSetupWindow(a fyne.App, initial config.Config, creds credentials.Credent
 				return
 			}
 
-			cfg := config.Config{}
+			// Update only the connection section of the existing config —
+			// writing a zero Config here would wipe the user's saved
+			// generator and UI preferences.
+			cfg, err := config.Load()
+			if err != nil {
+				cfg = config.Config{}
+			}
 			cfg.Vault.Address = address
 			cfg.Vault.MountPath = mount
 			cfg.Vault.AuthMethod = method.Name()
